@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI Receptionist — Live Demo</title>
+<style>
+  :root{
+    --navy:#1F3A5F; --teal:#2C7A7B; --teal-d:#216061; --bg:#eef2f5;
+    --ink:#1b2733; --muted:#6b7a89; --line:#e2e8ef; --good:#1E8E5A; --gold:#C8821A;
+    --accent:#2C7A7B;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,-apple-system,sans-serif}
+  body{background:var(--bg);color:var(--ink);padding:18px;line-height:1.45}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  header.bar{background:linear-gradient(100deg,var(--navy),var(--teal));color:#fff;border-radius:14px;
+    padding:16px 22px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;box-shadow:0 6px 20px rgba(31,58,95,.18)}
+  header.bar h1{font-size:19px;font-weight:700;letter-spacing:.2px}
+  header.bar .sub{font-size:12px;opacity:.85;margin-top:2px}
+  .controls{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .controls label{font-size:11px;opacity:.85;display:block;margin-bottom:3px}
+  .controls input,.controls select{border:none;border-radius:8px;padding:7px 10px;font-size:13px;min-width:150px;color:var(--ink)}
+  .play{background:#fff;color:var(--teal-d);font-weight:700;border:none;border-radius:9px;padding:10px 16px;
+    cursor:pointer;font-size:14px;box-shadow:0 3px 8px rgba(0,0,0,.15);transition:.15s;white-space:nowrap}
+  .play:hover{transform:translateY(-1px)}
+  .play:disabled{opacity:.55;cursor:default;transform:none}
+
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:18px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+
+  /* phone */
+  .phone{background:#0f1722;border-radius:30px;padding:12px;box-shadow:0 14px 40px rgba(15,23,34,.35);height:600px;display:flex;flex-direction:column}
+  .phone .notch{height:22px;display:flex;justify-content:center;align-items:center}
+  .phone .notch::after{content:"";width:90px;height:6px;border-radius:6px;background:#2a3645}
+  .screen{background:#0b141a;border-radius:20px;flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .chead{background:#1f2c34;color:#fff;padding:11px 14px;display:flex;align-items:center;gap:10px}
+  .chead .av{width:34px;height:34px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+  .chead .nm{font-size:14px;font-weight:600}
+  .chead .st{font-size:11px;color:#7fd1a9}
+  .msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:9px;background:
+    linear-gradient(rgba(11,20,26,.96),rgba(11,20,26,.96))}
+  .b{max-width:80%;padding:8px 12px;border-radius:15px;font-size:13.5px;position:relative;animation:pop .25s ease}
+  .b .t{display:block;font-size:9.5px;opacity:.55;margin-top:3px}
+  .them{background:#202c33;color:#e9edef;align-self:flex-start;border-bottom-left-radius:4px}
+  .me{background:var(--accent);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+  .ai-tag{align-self:flex-end;font-size:9px;color:#7fd1a9;margin:-4px 4px 0 0}
+  .typing{align-self:flex-start;background:#202c33;padding:10px 14px;border-radius:15px;display:flex;gap:4px}
+  .typing span{width:6px;height:6px;border-radius:50%;background:#8aa;animation:blink 1.2s infinite}
+  .typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+  @keyframes pop{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}
+  .cinput{display:flex;gap:7px;padding:9px;background:#1f2c34}
+  .cinput input{flex:1;border:none;border-radius:16px;padding:8px 12px;font-size:13px;background:#2a3942;color:#e9edef}
+  .cinput button{border:none;background:var(--accent);color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;font-size:15px}
+
+  /* right column */
+  .col{display:flex;flex-direction:column;gap:18px}
+  .card{background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 3px 14px rgba(31,58,95,.07);border:1px solid var(--line)}
+  .card h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:12px;display:flex;align-items:center;gap:7px}
+
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:linear-gradient(150deg,#fff,#f5f9fa);border:1px solid var(--line);border-radius:12px;padding:13px 14px}
+  .stat .n{font-size:26px;font-weight:800;color:var(--navy)}
+  .stat .n.money{color:var(--good)}
+  .stat .l{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.3}
+  .stat .up{font-size:10px;color:var(--good);font-weight:700;margin-top:5px}
+
+  .booking{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;border:1px dashed var(--line);margin-bottom:8px;transition:.3s}
+  .booking.new{border:1px solid var(--good);background:#f1faf4;animation:slidein .5s ease}
+  @keyframes slidein{from{transform:translateX(20px);opacity:0}to{transform:none;opacity:1}}
+  .booking .when{background:var(--navy);color:#fff;border-radius:9px;padding:6px 9px;text-align:center;min-width:58px}
+  .booking .when b{display:block;font-size:16px}.booking .when span{font-size:9.5px;opacity:.85}
+  .booking .info{flex:1}.booking .info b{font-size:14px}.booking .info div{font-size:12px;color:var(--muted)}
+  .pill{font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px}
+  .pill.conf{background:#d5f5e3;color:#1E6B3A}.pill.ai{background:#e6f0fb;color:#1A5276}
+
+  .sms{display:none;gap:11px;align-items:flex-start;background:#fffaf0;border:1px solid #f3e2c0;border-radius:11px;padding:12px;animation:pop .4s}
+  .sms.show{display:flex}
+  .sms .ic{font-size:20px}
+  .sms b{font-size:13px}.sms p{font-size:12.5px;color:#5a5240;margin-top:3px}
+  .sms .meta{font-size:10px;color:#9a8e72;margin-top:5px}
+
+  .bars{display:flex;align-items:flex-end;gap:18px;height:120px;padding-top:8px}
+  .bars .bw{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+  .bars .bk{width:100%;background:#eef2f5;border-radius:7px 7px 0 0;position:relative;flex:1;display:flex;align-items:flex-end}
+  .bars .fill{width:100%;background:linear-gradient(var(--teal),var(--navy));border-radius:7px 7px 0 0;transition:height 1s ease}
+  .bars .bl{font-size:10.5px;color:var(--muted);text-align:center}
+  .bars .bv{font-size:11px;font-weight:700;color:var(--navy)}
+  .foot{font-size:11px;color:var(--muted);text-align:center;margin-top:16px}
+  .badge{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:11px;color:var(--muted);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div>
+      <h1 id="hTitle">AI Receptionist — Live Demo</h1>
+      <div class="sub">Answers every call & text · books the job 24/7 · cuts no-shows</div>
+    </div>
+    <div class="controls">
+      <div>
+        <label>Business name</label>
+        <input id="bizName" value="Tidy Casa" />
+      </div>
+      <div>
+        <label>Industry</label>
+        <select id="niche">
+          <option value="cleaning">House Cleaning</option>
+          <option value="detailing">Mobile Auto Detailing</option>
+          <option value="grooming">Mobile Dog Grooming</option>
+          <option value="pool">Pool Service</option>
+          <option value="handyman">Handyman</option>
+          <option value="pressure">Pressure Washing</option>
+        </select>
+      </div>
+      <button class="play" id="playBtn">▶ Play live demo</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- PHONE -->
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="screen">
+        <div class="chead">
+          <div class="av" id="avatar">T</div>
+          <div>
+            <div class="nm" id="chatName">Tidy Casa</div>
+            <div class="st">● online — replies instantly</div>
+          </div>
+        </div>
+        <div class="msgs" id="msgs"></div>
+        <div class="cinput">
+          <input id="userInput" placeholder="Type as the customer…" />
+          <button id="sendBtn">➤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="col">
+      <div class="card">
+        <h3>📊 This month — <span id="dashBiz">Tidy Casa</span></h3>
+        <div class="stats">
+          <div class="stat"><div class="n" id="sCalls">38</div><div class="l">Calls/texts answered by AI</div><div class="up">100% answered</div></div>
+          <div class="stat"><div class="n" id="sJobs">27</div><div class="l">Jobs booked automatically</div><div class="up" id="jobsUp">+0 today</div></div>
+          <div class="stat"><div class="n" id="sNo">9</div><div class="l">No-shows prevented (reminders)</div><div class="up">−64% no-shows</div></div>
+          <div class="stat"><div class="n money" id="sMoney">$6,120</div><div class="l">Revenue saved / captured</div><div class="up">vs missed calls</div></div>
+        </div>
+        <div class="bars" id="bars"></div>
+      </div>
+
+      <div class="card">
+        <h3>📅 Today's bookings</h3>
+        <div id="bookings"></div>
+      </div>
+
+      <div class="card">
+        <h3>💬 Automatic reminder</h3>
+        <div class="sms" id="sms">
+          <div class="ic">📲</div>
+          <div>
+            <b>SMS reminder sent</b>
+            <p id="smsBody">—</p>
+            <div class="meta" id="smsMeta"></div>
+          </div>
+        </div>
+        <div id="smsEmpty" style="font-size:12.5px;color:var(--muted)">A reminder text fires automatically the day before each booking — this is what cuts no-shows.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Demo simulation of the AI receptionist. In production it connects to a real phone number / website chat and your live calendar via the existing OpenAI + booking backend.
+    <br><span class="badge">Built on the NyayaSetu AI + appointment engine</span>
+  </div>
+</div>
+
+<script>
+const NICHES = {
+  cleaning:{ accent:'#2C7A7B', service:'a deep clean', services:['Standard clean','Deep clean','Move-out clean'],
+    avg:160, cust:'Jessica', custInit:'J',
+    first:"Hi! Do you have any availability this Saturday? Need a deep clean for a 3-bed house 🏠",
+    slotA:'Sat 10:00 AM', slotB:'Sat 1:00 PM', pick:'Saturday at 10 works great',
+    svcAsk:'standard or deep clean', svcReply:'Deep clean please', addr:'a 3-bedroom in Arcadia' },
+  detailing:{ accent:'#21618C', service:'a full detail', services:['Interior detail','Exterior wash & wax','Full SUV detail'],
+    avg:180, cust:'Marcus', custInit:'M',
+    first:"Hey, any openings this Saturday? Need my SUV fully detailed 🚙",
+    slotA:'Sat 9:00 AM', slotB:'Sat 12:30 PM', pick:'9 AM Saturday is perfect',
+    svcAsk:'interior, exterior, or full detail', svcReply:'Full detail', addr:'a black Tahoe, I can come to you' },
+  grooming:{ accent:'#7D3C98', service:'a grooming appointment', services:['Bath & brush','Full groom','Nail trim'],
+    avg:95, cust:'Priya', custInit:'P',
+    first:"Hi! Can you groom my golden retriever this weekend? 🐕",
+    slotA:'Sat 11:00 AM', slotB:'Sun 10:00 AM', pick:'Sunday at 10 is great',
+    svcAsk:'a full groom or just a bath & brush', svcReply:'Full groom', addr:'one golden retriever, mobile to my place' },
+  pool:{ accent:'#1A7FA3', service:'pool service', services:['One-time clean','Weekly service','Repair visit'],
+    avg:140, cust:'Dave', custInit:'D',
+    first:"Hi, my pool's green and I need it cleaned ASAP this week 😬",
+    slotA:'Thu 8:00 AM', slotB:'Fri 2:00 PM', pick:'Thursday morning works',
+    svcAsk:'a one-time clean or ongoing weekly service', svcReply:"Let's start with a one-time clean", addr:'a 15k-gallon pool in Gilbert' },
+  handyman:{ accent:'#B9770E', service:'a handyman visit', services:['Small repair','TV mount','Drywall patch'],
+    avg:150, cust:'Karen', custInit:'K',
+    first:"Hi! Need a few things fixed — mount a TV and patch some drywall. This week?",
+    slotA:'Wed 1:00 PM', slotB:'Thu 9:00 AM', pick:'Wednesday at 1 is good',
+    svcAsk:'roughly how many items', svcReply:'TV mount + 2 drywall patches', addr:'a townhouse in Mesa' },
+  pressure:{ accent:'#2C7A7B', service:'a pressure wash', services:['Driveway','House exterior','Patio & deck'],
+    avg:200, cust:'Tom', custInit:'T',
+    first:"Do you do driveways and house exteriors? Looking to book this weekend.",
+    slotA:'Sat 8:00 AM', slotB:'Sat 3:00 PM', pick:'Saturday 8 AM, let’s do it',
+    svcAsk:'driveway, house exterior, or both', svcReply:'Both', addr:'a single-story home in Chandler' }
+};
+
+let biz = 'Tidy Casa', cfg = NICHES.cleaning, running=false, jobsToday=0;
+const $ = id => document.getElementById(id);
+const msgs = $('msgs');
+
+function applyBranding(){
+  biz = $('bizName').value.trim() || 'Your Business';
+  cfg = NICHES[$('niche').value];
+  document.documentElement.style.setProperty('--accent', cfg.accent);
+  $('chatName').textContent = biz;
+  $('avatar').textContent = (biz[0]||'B').toUpperCase();
+  $('dashBiz').textContent = biz;
+  $('hTitle').textContent = biz + ' — AI Receptionist';
+}
+$('bizName').addEventListener('input', applyBranding);
+$('niche').addEventListener('change', ()=>{ applyBranding(); resetChat(); });
+
+function resetChat(){ msgs.innerHTML=''; $('sms').classList.remove('show'); $('smsEmpty').style.display='block'; }
+
+function addMsg(text, who, aiTag){
+  if(aiTag){ const t=document.createElement('div'); t.className='ai-tag'; t.textContent='🤖 AI receptionist'; msgs.appendChild(t); }
+  const b=document.createElement('div'); b.className='b '+who;
+  const now=new Date(); const hh=now.getHours()%12||12; const mm=String(now.getMinutes()).padStart(2,'0');
+  const ap=now.getHours()<12?'AM':'PM';
+  b.innerHTML = text+'<span class="t">'+hh+':'+mm+' '+ap+'</span>';
+  msgs.appendChild(b); msgs.scrollTop=msgs.scrollHeight;
+}
+function typing(){ const t=document.createElement('div'); t.className='typing'; t.id='typing';
+  t.innerHTML='<span></span><span></span><span></span>'; msgs.appendChild(t); msgs.scrollTop=msgs.scrollHeight; }
+function untype(){ const t=$('typing'); if(t) t.remove(); }
+const wait = ms => new Promise(r=>setTimeout(r,ms));
+
+async function aiSay(text){ typing(); await wait(950+text.length*8); untype(); addMsg(text,'me',true); await wait(450); }
+function custSay(text){ addMsg(text,'them'); }
+
+async function runDemo(){
+  if(running) return; running=true; $('playBtn').disabled=true; resetChat();
+  applyBranding();
+  await wait(400);
+  custSay(cfg.first); await wait(900);
+  await aiSay(`Hi! Thanks for reaching out to ${biz} 👋 I can get you booked right now. I've got two openings this week: <b>${cfg.slotA}</b> or <b>${cfg.slotB}</b> — which works better?`);
+  custSay(cfg.pick); await wait(800);
+  await aiSay(`Perfect. And is this for ${cfg.svcAsk}?`);
+  custSay(cfg.svcReply); await wait(800);
+  await aiSay(`Got it — ${cfg.svcReply.toLowerCase()}. Can I grab your name and the address?`);
+  custSay(`${cfg.cust}, it's ${cfg.addr}`); await wait(800);
+  const slot = cfg.pick.match(/(Sat|Sun|Mon|Tue|Wed|Thu|Fri)[^,]*/i)?.[0] || cfg.slotA;
+  await aiSay(`You're all set, ${cfg.cust}! ✅ I've booked your ${cfg.service} for <b>${cfg.slotA.split(' ').slice(0,2).join(' ')}</b>. You'll get a confirmation text now and a reminder the day before. See you then! 🙌`);
+  bookJob(); await wait(700); sendReminder();
+  running=false; $('playBtn').disabled=false;
+}
+
+function bookJob(){
+  jobsToday++;
+  const wrap=$('bookings');
+  const [day,time]=[cfg.slotA.split(' ')[0]+' '+cfg.slotA.split(' ')[1], cfg.slotA.split(' ').slice(2).join(' ')];
+  const el=document.createElement('div'); el.className='booking new';
+  el.innerHTML=`<div class="when"><b>${cfg.slotA.split(' ')[1]}</b><span>${cfg.slotA.split(' ')[0]}</span></div>
+    <div class="info"><b>${cfg.cust} — ${cfg.svcReply}</b><div>${cfg.addr}</div></div>
+    <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end">
+      <span class="pill conf">CONFIRMED</span><span class="pill ai">booked by AI</span></div>`;
+  wrap.prepend(el);
+  // bump dashboard
+  animateNum('sJobs', 27+jobsToday);
+  animateNum('sCalls', 38+jobsToday);
+  $('jobsUp').textContent='+'+jobsToday+' today';
+  const money = 6120 + jobsToday*cfg.avg;
+  $('sMoney').textContent='$'+money.toLocaleString();
+}
+function animateNum(id,to){ const e=$(id); let cur=parseInt(e.textContent.replace(/\D/g,''))||0;
+  const step=()=>{ if(cur<to){cur++;e.textContent=to>1000?('$'+cur.toLocaleString()):cur;requestAnimationFrame(step);} };
+  if(id==='sMoney')return; step(); }
+
+function sendReminder(){
+  $('smsEmpty').style.display='none';
+  $('sms').classList.add('show');
+  $('smsBody').textContent=`Hi ${cfg.cust}! Friendly reminder from ${biz}: your ${cfg.service} is booked for ${cfg.slotA}. Reply C to confirm or R to reschedule.`;
+  $('smsMeta').textContent='Auto-sent 24h before · '+(cfg.cust)+' replied "C" ✅';
+}
+
+function buildBars(){
+  const data=[['Wk1',14],['Wk2',19],['Wk3',23],['Wk4',27]];
+  const max=30; $('bars').innerHTML=data.map(([l,v])=>
+    `<div class="bw"><div class="bv">${v}</div><div class="bk"><div class="fill" style="height:0"></div></div><div class="bl">${l}</div></div>`).join('');
+  requestAnimationFrame(()=>{ document.querySelectorAll('.bars .fill').forEach((f,i)=>{ f.style.height=(data[i][1]/max*100)+'%'; }); });
+}
+
+// manual typing -> simple guided engine
+let manualStep=0;
+$('sendBtn').addEventListener('click', manualSend);
+$('userInput').addEventListener('keydown', e=>{ if(e.key==='Enter') manualSend(); });
+async function manualSend(){
+  const v=$('userInput').value.trim(); if(!v||running) return; $('userInput').value='';
+  custSay(v);
+  const steps=[
+    ()=>aiSay(`Hi! Thanks for messaging ${biz} 👋 I can book that for you. I have <b>${cfg.slotA}</b> or <b>${cfg.slotB}</b> open — which do you prefer?`),
+    ()=>aiSay(`Great choice. Is this for ${cfg.svcAsk}?`),
+    ()=>aiSay(`Perfect. What's your name and address so I can lock it in?`),
+    async()=>{ await aiSay(`You're booked! ✅ Confirmation text on the way, reminder the day before. Thanks for choosing ${biz}! 🙌`); bookJob(); await wait(600); sendReminder(); manualStep=0; return; }
+  ];
+  await steps[Math.min(manualStep,steps.length-1)]();
+  manualStep++;
+}
+
+applyBranding(); buildBars();
+$('playBtn').addEventListener('click', runDemo);
+</script>
+</body>
+</html>
