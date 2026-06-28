@@ -301,11 +301,16 @@ function loadVoices(){
 }
 if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
 function cleanSpeech(t){ return t.replace(/[\u{1F000}-\u{1FFFF}☀-➿←-⇿…]/gu,'').replace(/\s+/g,' ').trim(); }
+// Unlock the speech engine inside the click gesture (Chrome blocks speech that
+// isn't started right after a user action — the ring delay would otherwise mute it).
+function primeVoice(){ if(!window.speechSynthesis)return;
+  try{ speechSynthesis.cancel(); speechSynthesis.resume();
+    const u=new SpeechSynthesisUtterance(' '); u.volume=0; speechSynthesis.speak(u); }catch(e){} }
 function speak(text,who){ return new Promise(res=>{
   const txt=cleanSpeech(text);
   if(muted||!window.speechSynthesis){ setTimeout(res,Math.min(txt.length*42+500,2600)); return; }
   let done=false; const fin=()=>{ if(!done){done=true;res();} };
-  try{ const u=new SpeechSynthesisUtterance(txt); u.voice=who==='ai'?aiVoice:callerVoice;
+  try{ speechSynthesis.resume(); const u=new SpeechSynthesisUtterance(txt); u.voice=who==='ai'?aiVoice:callerVoice;
     u.rate=who==='ai'?1.04:1.0; u.pitch=who==='ai'?1.06:0.92; u.onend=fin; u.onerror=fin;
     speechSynthesis.speak(u); setTimeout(fin,txt.length*95+3000);
   }catch(e){ fin(); }
@@ -321,7 +326,7 @@ function callLine(text,who){ const d=document.createElement('div'); d.className=
   d.innerHTML='<span class="lbl">'+(who==='ai'?'🤖 AI (speaking)':'📞 Caller')+'</span>'+text; $('callTr').appendChild(d); $('callTr').scrollTop=1e6; }
 async function say(text,who){ callLine(text,who); await speak(text,who); await wait(320); }
 async function runCall(){
-  if(running)return; running=true; toggleBtns(true); resetAll(); applyBranding();
+  if(running)return; running=true; toggleBtns(true); resetAll(); applyBranding(); primeVoice();
   const cv=$('callView'); cv.classList.add('show','ringing');
   $('callWho').textContent='Incoming call…'; $('callStatus').textContent='Unknown number · '+nowTime(); $('callAns').style.display='none';
   playRing(); await wait(2200);
