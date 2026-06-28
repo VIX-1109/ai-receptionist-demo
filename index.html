@@ -131,6 +131,7 @@
       </div>
       <button class="play callbtn" id="callBtn">📞 Play call demo</button>
       <button class="play" id="textBtn">💬 Play text demo</button>
+      <button class="play" id="muteBtn" title="Toggle call audio" style="min-width:auto;padding:9px 11px">🔊</button>
     </div>
   </header>
 
@@ -257,7 +258,7 @@ function applyBranding(){
 $('bizName').addEventListener('input',applyBranding);
 $('niche').addEventListener('change',()=>{ applyBranding(); resetAll(); });
 
-function resetAll(){ $('msgs').innerHTML=''; $('callTr').innerHTML=''; $('callView').classList.remove('show','ringing');
+function resetAll(){ if(window.speechSynthesis)speechSynthesis.cancel(); $('msgs').innerHTML=''; $('callTr').innerHTML=''; $('callView').classList.remove('show','ringing');
   $('sms').classList.remove('show'); $('smsEmpty').style.display='block'; jobsToday=0; mStep=0; seedCalendar(); }
 
 /* ---- text chat ---- */
@@ -288,25 +289,53 @@ async function runText(){
   running=false; toggleBtns(false);
 }
 
-/* ---- call ---- */
+/* ---- call (with voice via Web Speech API) ---- */
+let muted=false, _voices=[], aiVoice=null, callerVoice=null;
+function loadVoices(){
+  _voices=(window.speechSynthesis?speechSynthesis.getVoices():[])||[];
+  const en=_voices.filter(v=>/^en(-|_)/i.test(v.lang)||/english/i.test(v.name));
+  const pool=en.length?en:_voices;
+  const pick=names=>pool.find(v=>names.some(n=>v.name.toLowerCase().includes(n)));
+  aiVoice=pick(['samantha','aria','zira','jenny','google us english','female'])||pool[0]||null;
+  callerVoice=pick(['david','mark','daniel','google uk english male','male'])||pool.find(v=>v!==aiVoice)||aiVoice;
+}
+if(window.speechSynthesis){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+function cleanSpeech(t){ return t.replace(/[\u{1F000}-\u{1FFFF}☀-➿←-⇿…]/gu,'').replace(/\s+/g,' ').trim(); }
+function speak(text,who){ return new Promise(res=>{
+  const txt=cleanSpeech(text);
+  if(muted||!window.speechSynthesis){ setTimeout(res,Math.min(txt.length*42+500,2600)); return; }
+  let done=false; const fin=()=>{ if(!done){done=true;res();} };
+  try{ const u=new SpeechSynthesisUtterance(txt); u.voice=who==='ai'?aiVoice:callerVoice;
+    u.rate=who==='ai'?1.04:1.0; u.pitch=who==='ai'?1.06:0.92; u.onend=fin; u.onerror=fin;
+    speechSynthesis.speak(u); setTimeout(fin,txt.length*95+3000);
+  }catch(e){ fin(); }
+});}
+function playRing(){ try{ const C=window.AudioContext||window.webkitAudioContext; if(!C||muted)return;
+  const ac=new C(); const beep=t=>{ const o=ac.createOscillator(),g=ac.createGain();
+    o.type='sine'; o.frequency.value=470; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(.07,t+.05);
+    g.gain.exponentialRampToValueAtTime(.0001,t+.4); o.start(t); o.stop(t+.42); };
+  beep(ac.currentTime); beep(ac.currentTime+.9);
+}catch(e){} }
 function callLine(text,who){ const d=document.createElement('div'); d.className='line '+who;
-  d.innerHTML='<span class="lbl">'+(who==='ai'?'🤖 AI':'📞 Caller')+'</span>'+text; $('callTr').appendChild(d); $('callTr').scrollTop=1e6; }
+  d.innerHTML='<span class="lbl">'+(who==='ai'?'🤖 AI (speaking)':'📞 Caller')+'</span>'+text; $('callTr').appendChild(d); $('callTr').scrollTop=1e6; }
+async function say(text,who){ callLine(text,who); await speak(text,who); await wait(320); }
 async function runCall(){
   if(running)return; running=true; toggleBtns(true); resetAll(); applyBranding();
   const cv=$('callView'); cv.classList.add('show','ringing');
   $('callWho').textContent='Incoming call…'; $('callStatus').textContent='Unknown number · '+nowTime(); $('callAns').style.display='none';
-  await wait(2200);
-  cv.classList.remove('ringing'); $('callWho').textContent='On call with '+biz; $('callStatus').textContent='00:01 · answered in 1 ring';
-  $('callAns').style.display='inline-block'; await wait(700);
+  playRing(); await wait(2200);
+  cv.classList.remove('ringing'); $('callWho').textContent='On call with '+biz; $('callStatus').textContent='🔴 Connected · answered in 1 ring';
+  $('callAns').style.display='inline-block'; await wait(500);
   const offer=openSlots().slice(0,2);
-  callLine(`Thanks for calling ${biz}, this is the AI assistant — how can I help?`,'ai'); await wait(1500);
-  callLine(`Hi, do you have anyone available ${cfg.askSlot}?`,'caller'); await wait(1500);
-  callLine(`Let me check the calendar… Saturday 9 is booked, but I've got ${fmtSlot(offer[0])} or ${fmtSlot(offer[1])} open. Which suits you?`,'ai'); await wait(1900);
-  callLine(`${fmtSlot(offer[0])} is great.`,'caller'); await wait(1300);
-  callLine(`Perfect — can I grab your name and address?`,'ai'); await wait(1500);
-  callLine(`${cfg.cust}, ${cfg.addr}.`,'caller'); await wait(1500);
-  callLine(`You're all set for ${fmtSlot(offer[0])}, ${cfg.cust}. I'll text you a confirmation now and a reminder the day before. Thanks for calling!`,'ai'); await wait(1200);
-  $('callStatus').textContent='Call ended · 0:42 · booked ✅';
+  await say(`Thanks for calling ${biz}, this is the AI assistant — how can I help?`,'ai');
+  await say(`Hi, do you have anyone available ${cfg.askSlot}?`,'caller');
+  await say(`Let me check the calendar. Saturday nine is already booked, but I've got ${fmtSlot(offer[0])} or ${fmtSlot(offer[1])} open. Which suits you?`,'ai');
+  await say(`${fmtSlot(offer[0])} is great.`,'caller');
+  await say(`Perfect — can I grab your name and address?`,'ai');
+  await say(`${cfg.cust}, ${cfg.addr}.`,'caller');
+  await say(`You're all set for ${fmtSlot(offer[0])}, ${cfg.cust}. I'll text you a confirmation now and a reminder the day before. Thanks for calling!`,'ai');
+  $('callStatus').textContent='Call ended · booked ✅';
   book(offer[0]); await wait(500); reminder(offer[0]);
   running=false; toggleBtns(false);
 }
@@ -345,6 +374,8 @@ async function manual(){
 
 $('callBtn').addEventListener('click',runCall);
 $('textBtn').addEventListener('click',runText);
+$('muteBtn').addEventListener('click',()=>{ muted=!muted; $('muteBtn').textContent=muted?'🔇':'🔊';
+  if(muted&&window.speechSynthesis)speechSynthesis.cancel(); });
 applyBranding(); seedCalendar();
 </script>
 </body>
